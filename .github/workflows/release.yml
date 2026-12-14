@@ -195,8 +195,12 @@ jobs:
           foreach ($name in @('vcruntime140.dll')) {
             $path = Join-Path $dir $name
             $sig = Get-AuthenticodeSignature -LiteralPath $path
-            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '(^|, )CN=Microsoft Corporation(,|$)') {
-              throw "$name is not validly signed by Microsoft: $($sig.Status) $($sig.SignerCertificate.Subject)"
+            $subject = $sig.SignerCertificate.Subject
+            # Windows' own copy is signed as "Microsoft Windows Software
+            # Compatibility Publisher", the VC++ redist as "Microsoft Corporation".
+            if ($sig.Status -ne 'Valid' -or $subject -notmatch '(^|, )O=Microsoft Corporation(,|$)' -or
+                $subject -notmatch '(^|, )CN=Microsoft (Corporation|Windows Software Compatibility Publisher)(,|$)') {
+              throw "$name is not validly signed by Microsoft: $($sig.Status) $subject"
             }
             Move-Item -LiteralPath $path -Destination (Join-Path $runtime $name)
             $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $runtime $name)).Hash.ToLowerInvariant()
